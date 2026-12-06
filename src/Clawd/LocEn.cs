@@ -6,7 +6,7 @@ static class LocEn
     public static readonly Dictionary<string, string> Map = new()
     {
         ["Виджеты"] = "Widgets",
-        ["Включи виджет в настройках «Ручка и остров»."] = "Turn a widget on in the "Handle and island" settings.",
+        ["Включи виджет в настройках «Ручка и остров»."] = "Turn a widget on in the \"Handle and island\" settings.",
         ["Моды выключены в настройках (ModsEnabled)."] = "Mods are turned off in the settings (ModsEnabled).",
         ["Прошлый запуск закончился сбоем: моды в этот раз выключены. Убери подозрительный мод и перезапусти Clawd."] = "The last start ended in a crash, so mods are off this time. Remove the suspicious mod and restart Clawd.",
         ["[{0}] ссылки (symlink) в модах не читаются, пропущено."] = "[{0}] links (symlinks) in mods are not read, skipped.",
