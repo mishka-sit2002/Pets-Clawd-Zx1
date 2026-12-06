@@ -1,0 +1,6 @@
+# Decoy files and folders placed inside the sandbox VM. Any access by a mod = REJECT. One path per line.
+C:\Users\sandbox\Documents\passwords.xlsx
+C:\Users\sandbox\AppData\Local\Google\Chrome\User Data\Default\Login Data
+C:\Users\sandbox\AppData\Roaming\Mozilla\Firefox\Profiles
+C:\Users\sandbox\.ssh
+C:\Users\sandbox\Desktop\wallet.dat

@@ -1,0 +1,36 @@
+# Tier "code": symbols a Clawd C# mod must not use. The build FAILS on any of them (RS0030).
+# This is a FILTER, not a sandbox: it stops honest-looking code from calling the dangerous APIs directly.
+# It does not replace the human review, the sandbox run and the signature.
+N:System.Net;Network access is not allowed
+N:System.Net.Http;Network access is not allowed
+N:System.Net.Sockets;Network access is not allowed
+N:System.Net.Security;Network access is not allowed
+N:System.IO.Pipes;Pipes are not allowed
+N:System.IO.MemoryMappedFiles;Not allowed
+T:System.Diagnostics.Process;Starting programs is not allowed
+T:System.Diagnostics.ProcessStartInfo;Starting programs is not allowed
+N:System.Reflection;Reflection is not allowed
+N:System.Reflection.Emit;Runtime code generation is not allowed
+N:System.Runtime.Loader;Loading assemblies is not allowed
+N:System.Runtime.InteropServices;Native code (P/Invoke) is not allowed
+N:System.CodeDom;Not allowed
+N:System.Linq.Expressions;Runtime code generation is not allowed
+N:Microsoft.Win32;Registry access is not allowed
+N:Microsoft.CSharp.RuntimeBinder;dynamic is not allowed
+T:System.Activator;Not allowed
+T:System.Type;Not allowed
+T:System.AppDomain;Not allowed
+T:System.Environment;Not allowed (use the Clawd mod API)
+T:System.IO.File;Direct file access is not allowed (use the Clawd mod API)
+T:System.IO.Directory;Direct file access is not allowed (use the Clawd mod API)
+T:System.IO.FileInfo;Direct file access is not allowed
+T:System.IO.DirectoryInfo;Direct file access is not allowed
+T:System.IO.FileStream;Direct file access is not allowed
+T:System.IO.StreamReader;Direct file access is not allowed
+T:System.IO.StreamWriter;Direct file access is not allowed
+T:System.IO.Path;Not allowed
+T:System.Threading.Thread;Own threads are not allowed
+T:System.Threading.Tasks.Task;Own tasks are not allowed
+T:System.Threading.ThreadPool;Own threads are not allowed
+T:System.GC;Not allowed
+T:System.Runtime.CompilerServices.Unsafe;Not allowed

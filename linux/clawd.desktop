@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clawd
+Comment=A little crab living on your taskbar
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Utility;

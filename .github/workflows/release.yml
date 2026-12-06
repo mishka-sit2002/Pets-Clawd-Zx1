@@ -1,0 +1,143 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Every build job uploads its files as an artifact; the last job publishes them all in ONE release (no races between jobs).
+jobs:
+  windows:                        # installer + update files, 64-bit and 32-bit
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, x86]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "0.0.0-dev"
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          "v=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        run: dotnet publish src/Clawd/Clawd.csproj -c Release -r win-${{ matrix.arch }} --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ steps.ver.outputs.v }} -o publish
+
+      - name: Manifest and update assets
+        shell: pwsh
+        run: ./tools/make-manifest.ps1 -Dir publish -Version ${{ steps.ver.outputs.v }} -Assets dist/assets -Arch ${{ matrix.arch }}
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}", $env:ProgramFiles -Filter "Inno Setup*" -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName "ISCC.exe" } | Where-Object { Test-Path $_ } | Select-Object -Last 1
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.v }}" "/DMyArch=${{ matrix.arch }}" installer/Clawd.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-win-${{ matrix.arch }}
+          path: |
+            dist/Clawd-Setup-*.exe
+            dist/assets/*
+
+  linux:                          # 64-bit (x64, ARM64) and 32-bit (ARM, e.g. older Raspberry Pi); .NET has no 32-bit x86 Linux
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { rid: linux-x64,   name: x64 }
+          - { rid: linux-arm64, name: arm64 }
+          - { rid: linux-arm,   name: arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version
+        id: ver
+        run: |
+          v=0.0.0-dev
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; fi
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        run: dotnet publish src/Clawd/Clawd.csproj -c Release -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ steps.ver.outputs.v }} -o publish
+
+      - name: Package
+        run: |
+          mkdir -p dist/pkg
+          cp publish/Clawd LICENSE linux/clawd.desktop linux/clawd.png linux/install.sh dist/pkg/
+          chmod +x dist/pkg/Clawd dist/pkg/install.sh
+          tar -czf "dist/Clawd-Linux-${{ matrix.name }}-${{ steps.ver.outputs.v }}.tar.gz" -C dist/pkg .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-linux-${{ matrix.name }}
+          path: dist/Clawd-Linux-*.tar.gz
+
+  win7:                           # "Windows 7 for fun" (.NET 6), 64-bit and 32-bit
+    runs-on: windows-latest
+    continue-on-error: true       # a joke build: it must never block a real release
+    strategy:
+      matrix:
+        arch: [x64, x86]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "0.0.0-dev"
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          "v=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publish (Windows 7, .NET 6)
+        run: dotnet publish src/Clawd/Clawd.csproj -c Release -r win-${{ matrix.arch }} --self-contained -p:Win7=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ steps.ver.outputs.v }} -o publish-win7
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path publish-win7/Clawd.exe -DestinationPath "dist/Clawd-Win7-${{ matrix.arch }}-${{ steps.ver.outputs.v }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-win7-${{ matrix.arch }}
+          path: dist/Clawd-Win7-*.zip
+
+  release:
+    needs: [windows, linux, win7]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          merge-multiple: true
+          path: out
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          prerelease: ${{ contains(github.ref_name, 'beta') || endsWith(github.ref_name, '.5') }}

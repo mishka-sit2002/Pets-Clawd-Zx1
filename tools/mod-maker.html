@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clawd Mod Maker</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:0 auto;padding:16px;background:#1b1b1f;color:#eee}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;margin:18px 0 6px;color:#e8b48f}
+p,label{font-size:14px;color:#cfc7bd} input,select,textarea,button{font:inherit}
+input[type=text],input[type=number],select,textarea{background:#2a2a31;color:#eee;border:1px solid #444;border-radius:8px;padding:6px 8px}
+button{background:#3a3a44;color:#f3e9dc;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+button.main{background:#D97757;color:#1b1b1f;font-weight:600} button.sel{outline:3px solid #fff}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0}
+#grid{display:grid;grid-template-columns:repeat(12,28px);gap:1px;background:#000;width:fit-content;touch-action:none;user-select:none}
+.c{width:28px;height:28px;background-image:linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%),linear-gradient(45deg,#333 25%,#222 25%,#222 75%,#333 75%);background-size:8px 8px;background-position:0 0,4px 4px}
+.sw{display:flex;align-items:center;gap:4px}.sw input[type=color]{width:34px;height:34px;padding:0;border:0;background:none}
+canvas{background:#202026;border-radius:8px;max-width:100%} textarea{width:100%;height:220px;font-family:monospace;font-size:12px;box-sizing:border-box}
+.range{display:grid;grid-template-columns:130px 1fr 44px;gap:8px;align-items:center;max-width:480px}
+</style></head><body>
+<h1>🦀 Clawd Mod Maker</h1>
+<p>Нарисуй своего талисмана, нажми «Скачать mod.json» и положи файл в папку мода. Программировать не нужно.</p>
+
+<h2>1. Название</h2>
+<div class="row"><label>Мод <input type="text" id="modName" value="Мой мод"></label>
+<label>Автор <input type="text" id="author" value=""></label>
+<label>Талисман <input type="text" id="name" value="Кактус"></label></div>
+
+<h2>2. Рисуй (ширина 12 клеток)</h2>
+<div class="row" id="pal"></div>
+<div class="row"><button id="rowsMinus">− строка</button><button id="rowsPlus">+ строка</button><button id="clear">Очистить</button></div>
+<div id="grid"></div>
+
+<h2>3. Как он ведёт себя</h2>
+<div class="range"><span>Ходит по панели</span><input type="range" id="amp" min="30" max="200" value="100"><b id="ampV"></b>
+<span>Скорость</span><input type="range" id="speed" min="0.3" max="1.5" step="0.1" value="0.6"><b id="speedV"></b>
+<span>Прыжки</span><input type="range" id="hop" min="0" max="10" value="3"><b id="hopV"></b>
+<span>Частота прыжков</span><input type="range" id="hopHz" min="1" max="4" step="0.1" value="1.5"><b id="hopHzV"></b>
+<span>Покачивание</span><input type="range" id="tilt" min="0" max="0.5" step="0.05" value="0"><b id="tiltV"></b></div>
+<div class="row"><label>Эффект <select id="effect"></select></label><small>Не знаешь, что выбрать: оставь None. Пробуй разные, они не ломают.</small></div>
+<canvas id="prev" width="460" height="130"></canvas>
+
+<h2>4. Когда появится коробка</h2>
+<div class="row"><label><input type="checkbox" id="always" checked> Сразу доступен</label>
+<label>Месяц <select id="month"></select></label><label>День <input type="number" id="day" min="1" max="31" value="20" style="width:64px"></label></div>
+
+<h2>5. Перекрасить Клавда (по желанию)</h2>
+<div class="row"><label><input type="checkbox" id="skin"> Новый цвет Клавда</label>
+<label>Тело <input type="color" id="body" value="#4c6ef5"></label><label>Тёмный <input type="color" id="dark" value="#3b5bdb"></label></div>
+
+<h2>6. Готово</h2>
+<div class="row"><button class="main" id="dl">Скачать mod.json</button><button id="copy">Скопировать текст</button></div>
+<textarea id="out" readonly></textarea>
+<p><b>Куда положить:</b> в меню у часов нажми правой кнопкой на Clawd и выбери «Папка модов». Создай там папку с любым именем (например, МойКактус), положи в неё mod.json и перезапусти Clawd. Если что-то не сработало, посмотри файл _log.txt в папке модов.</p>
+
+<script>
+const W = 12, FX = ['None','Claw','Spout','Bubbles','Sparks','Cluck','Hue','Wink','Wave','Tail','Roll','Snake','Fly','Yawn','Notes','Look','Quack'];
+const MON = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const LET = 'ABCDEFGH';
+let H = 9, cur = 'A', painting = false;
+let pal = ['#3fa34d','#2b7a35','#ff6fa3','#ffd93b','#6c8cff','#ffffff','#ff8a3d','#9b59b6'].map((c, i) => ({ch: LET[i], color: c}));
+let grid = Array.from({length: H}, () => Array(W).fill('.'));
+const $ = id => document.getElementById(id);
+FX.forEach(f => $('effect').add(new Option(f, f)));
+MON.forEach((m, i) => $('month').add(new Option(m, i + 1)));
+$('month').value = 12;
+
+function colorOf(ch){ if (ch === '.') return null; if (ch === 'K') return '#181818'; if (ch === 'W') return '#ffffff';
+  const p = pal.find(p => p.ch === ch); return p ? p.color : null; }
+
+function drawPal(){
+  const el = $('pal'); el.innerHTML = '';
+  pal.forEach(p => {
+    const d = document.createElement('div'); d.className = 'sw';
+    const b = document.createElement('button'); b.textContent = p.ch; b.className = cur === p.ch ? 'sel' : ''; b.onclick = () => { cur = p.ch; drawPal(); };
+    const i = document.createElement('input'); i.type = 'color'; i.value = p.color; i.oninput = () => { p.color = i.value; drawGrid(); out(); };
+    d.append(b, i); el.append(d);
+  });
+  [['K','Чёрный'],['W','Белый'],['.','Ластик']].forEach(([ch, t]) => {
+    const b = document.createElement('button'); b.textContent = t; b.className = cur === ch ? 'sel' : ''; b.onclick = () => { cur = ch; drawPal(); }; el.append(b);
+  });
+}
+function drawGrid(){
+  const g = $('grid'); g.innerHTML = '';
+  grid.forEach((row, y) => row.forEach((ch, x) => {
+    const c = document.createElement('div'); c.className = 'c'; c.dataset.x = x; c.dataset.y = y;
+    const col = colorOf(ch); if (col) { c.style.background = col; c.style.backgroundImage = 'none'; }
+    g.append(c);
+  }));
+}
+function paintAt(e){
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (!el || el.className !== 'c') return;
+  const x = +el.dataset.x, y = +el.dataset.y;
+  if (grid[y][x] !== cur){ grid[y][x] = cur; const col = colorOf(cur);
+    el.style.background = col || ''; el.style.backgroundImage = col ? 'none' : ''; out(); }
+}
+$('grid').addEventListener('pointerdown', e => { painting = true; paintAt(e); e.preventDefault(); });
+addEventListener('pointermove', e => { if (painting) paintAt(e); });
+addEventListener('pointerup', () => painting = false);
+$('rowsPlus').onclick = () => { if (H < 16){ H++; grid.push(Array(W).fill('.')); drawGrid(); out(); } };
+$('rowsMinus').onclick = () => { if (H > 3){ H--; grid.pop(); drawGrid(); out(); } };
+$('clear').onclick = () => { grid = Array.from({length: H}, () => Array(W).fill('.')); drawGrid(); out(); };
+
+const sliders = ['amp','speed','hop','hopHz','tilt'];
+sliders.forEach(id => { $(id).oninput = () => { $(id + 'V').textContent = $(id).value; out(); }; $(id + 'V').textContent = $(id).value; });
+['modName','author','name','effect','always','month','day','skin','body','dark'].forEach(id => $(id).oninput = out);
+
+function build(){
+  const used = new Set(grid.flat());
+  const palette = pal.filter(p => used.has(p.ch)).map(p => p.ch + '=' + p.color.slice(1).toUpperCase()).join(' ');
+  const m = { name: $('name').value || 'Талисман', palette, rows: grid.map(r => r.join('')),
+    amp: +$('amp').value, speed: +$('speed').value, hop: +$('hop').value, hopHz: +$('hopHz').value, tilt: +$('tilt').value, effect: $('effect').value };
+  if (!$('always').checked){ m.month = +$('month').value; m.day = +$('day').value; }
+  const slug = ($('modName').value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'my-mod';
+  const mod = { format: 1, id: slug, name: $('modName').value || 'Мой мод', version: '1.0.0', author: $('author').value, mascots: [m] };
+  if ($('skin').checked) mod.clawd = { body: $('body').value.toUpperCase(), dark: $('dark').value.toUpperCase() };
+  return JSON.stringify(mod, null, 2);
+}
+function out(){ $('out').value = build(); }
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(build()); } catch { $('out').select(); document.execCommand('copy'); } $('copy').textContent = 'Скопировано ✓'; setTimeout(() => $('copy').textContent = 'Скопировать текст', 1500); };
+$('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([build()], {type: 'application/json'})); a.download = 'mod.json'; a.click(); };
+
+// live preview: the mascot walks and hops like it will on the taskbar
+const cv = $('prev'), ctx = cv.getContext('2d');
+(function loop(ms){
+  const t = ms / 1000, amp = +$('amp').value, sp = +$('speed').value, hop = +$('hop').value, hz = +$('hopHz').value, tilt = +$('tilt').value, s = 7;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#2a2a31'; ctx.fillRect(0, 118, cv.width, 12);
+  const x = cv.width / 2 + amp * 1.6 * Math.sin(sp * t), dir = Math.cos(sp * t) >= 0 ? 1 : -1;
+  const y = 118 - Math.abs(Math.sin(Math.PI * hz * t)) * hop * 2;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt * Math.sin(6 * t)); ctx.scale(dir, 1);
+  grid.forEach((row, ry) => row.forEach((ch, rx) => { const c = colorOf(ch); if (c){ ctx.fillStyle = c; ctx.fillRect((rx - W / 2) * s, (ry - H) * s, s + .3, s + .3); } }));
+  ctx.restore(); requestAnimationFrame(loop);
+})(0);
+
+// start with the little cactus from the example so the page is never empty
+['....PPPP....','....PPPP....','.....GG.....','GG..GGGG..GG','GG..GKGK..GG','GGGGGGGGGGGG','....GGGG....','....GDDG....','....GGGG....'].forEach((r, y) =>
+  [...r].forEach((ch, x) => grid[y][x] = ch === 'P' ? 'C' : ch === 'G' ? 'A' : ch === 'D' ? 'B' : ch));
+drawPal(); drawGrid(); out();
+</script></body></html>

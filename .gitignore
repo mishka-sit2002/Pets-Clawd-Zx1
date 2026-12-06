@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+dist/
+.vs/
+*.user
+
+# private moderation bot (not published on purpose)
+bot/

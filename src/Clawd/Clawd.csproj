@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Win7=true: the "Windows 7 for fun" build (.NET 6 is the last .NET that runs on Windows 7): dotnet publish -p:Win7=true -r win-x64 -->
+    <TargetFramework Condition="'$(Win7)'=='true'">net6.0-windows</TargetFramework>
+    <LangVersion Condition="'$(Win7)'=='true'">12.0</LangVersion>
+    <TargetFramework Condition="'$(Win7)'!='true' And $([MSBuild]::IsOSPlatform('Windows'))">net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework Condition="'$(Win7)'!='true' And !$([MSBuild]::IsOSPlatform('Windows'))">net8.0</TargetFramework>
+    <DefineConstants Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(DefineConstants);WINDOWS_AUDIO</DefineConstants>
+    <DefineConstants Condition="'$(Win7)'!='true' And $([MSBuild]::IsOSPlatform('Windows'))">$(DefineConstants);WINRT_MEDIA</DefineConstants>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Clawd</AssemblyName>
+    <RootNamespace>Clawd</RootNamespace>
+    <Version>0.2.5</Version>
+    <ApplicationIcon>Assets\clawd.ico</ApplicationIcon>
+    <RollForward>Major</RollForward>
+    <!-- a tiny always-on pet: fewer threads and less memory (helps 32-bit and old PCs); no ICU needed on Linux -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <!-- the single-file exe is ~115 MB without this; self-contained publishes only -->
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)'=='true'">true</EnableCompressionInSingleFile>
+    <InvariantGlobalization Condition="'$(Win7)'!='true'">true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="Assets\clawd.ico" LogicalName="TrayIcon" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+  </ItemGroup>
+</Project>
