@@ -331,7 +331,7 @@ class IslandWindow : Window
 
         // no visible scroll bar (it ate the right edge); the wheel still scrolls if the content is tall
         var scroll = new ScrollViewer { MaxHeight = 560, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = stack };
-        var inner = new Border { Padding = new Thickness(24, 20, 24, 24), Child = scroll, Foreground = Brushes.White };
+        var inner = new ContentControl { Padding = new Thickness(24, 20, 24, 24), Content = scroll, Foreground = Brushes.White, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         openContent = Ui.Scaled(inner, out _);
     }
 }
